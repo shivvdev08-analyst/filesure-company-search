@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Company Search — find a company by name, old name or number</title>
+  <meta name="description" content="Search 600 companies by current name, old name or company number — spelling mistakes are OK. Filter by state and status." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">FS</span>
+        <div>
+          <p class="brand-name">Company Search</p>
+          <p class="brand-sub">A FileSure-style company lookup</p>
+        </div>
+      </div>
+      <span class="demo-badge">600 companies</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" aria-labelledby="page-title">
+      <h1 id="page-title">Find the right company, even if the name is not exact</h1>
+      <p class="hero-sub">
+        Search by current name, <strong>old name</strong> or company number.
+        A spelling mistake is fine — we will still try to find it.
+      </p>
+      <div class="try-row" aria-label="Try an example search">
+        <span class="recent-label">Try it:</span>
+        <button type="button" class="recent-chip" data-try="Bluepeck">Bluepeck <em>(typo)</em></button>
+        <button type="button" class="recent-chip" data-try="Everline Foods">Everline Foods <em>(old name)</em></button>
+        <button type="button" class="recent-chip" data-try="Manthan Logistics Private Limited">Same-name twins</button>
+        <button type="button" class="recent-chip" data-try="U26441">U26441 <em>(partial number)</em></button>
+      </div>
+      <p class="stats-strip" id="stats-strip"></p>
+      <p class="demo-note" role="note">
+        Built on the 600-company list supplied for this project (fictional companies).
+        Same-name companies are separated by state, incorporation date, capital and company number.
+      </p>
+    </section>
+
+    <section class="search-card" aria-label="Search and filters">
+      <div class="search-box">
+        <label for="search-input">Company name or CIN</label>
+        <div class="search-input-wrap">
+          <input
+            id="search-input"
+            type="text" inputmode="search"
+            autocomplete="off" maxlength="120"
+            spellcheck="false"
+            placeholder="Try a name, an old name, or a company number…"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="suggestions"
+            aria-autocomplete="list"
+          />
+          <button id="clear-search" type="button" class="clear-btn" hidden aria-label="Clear search">✕</button>
+          <ul id="suggestions" class="suggestions" role="listbox" aria-label="Search suggestions" hidden></ul>
+        </div>
+        <p class="hint">Examples: <code>Bluepeck</code> (typo), <code>Everline Foods</code> (old name), or part of a company number like <code>U26441</code>.</p>
+        <div id="recent-searches" class="recent-searches" hidden>
+          <span class="recent-label">Recent:</span>
+          <span id="recent-chips"></span>
+          <button id="recent-clear" type="button" class="recent-clear">Clear</button>
+        </div>
+      </div>
+
+      <div class="filters">
+        <div class="filter-field">
+          <label for="filter-status">Status</label>
+          <select id="filter-status"></select>
+        </div>
+        <div class="filter-field">
+          <label for="filter-state">State</label>
+          <select id="filter-state"></select>
+        </div>
+        <div class="filter-field">
+          <label for="filter-type">Company type</label>
+          <select id="filter-type"></select>
+        </div>
+        <div class="filter-field">
+          <label for="sort-select">Sort by</label>
+          <select id="sort-select">
+            <option value="relevance">Best match</option>
+            <option value="newest">Incorporated: newest first</option>
+            <option value="oldest">Incorporated: oldest first</option>
+            <option value="name">Name: A to Z</option>
+          </select>
+        </div>
+        <button id="reset-filters" type="button" class="reset-btn">Reset</button>
+      </div>
+    </section>
+
+    <div class="results-toolbar">
+      <p id="result-count" class="result-count" aria-live="polite"></p>
+      <button id="export-csv" type="button" class="reset-btn" disabled>Export results (CSV)</button>
+    </div>
+
+    <div id="error-state" class="state-card state-error" role="alert" hidden>
+      <h2>That CIN doesn’t look right</h2>
+      <p>
+        A valid CIN has 21 characters: it starts with <code>L</code> or <code>U</code>,
+        then a 5-digit industry code, a 2-letter state code, the incorporation year,
+        a 3-letter type code (like <code>PTC</code>) and a 6-digit number —
+        for example <code>U72900KA2018PTC100137</code>. Please check the CIN, or
+        search by company name instead.
+      </p>
+    </div>
+
+    <div id="empty-state" class="state-card" hidden>
+      <h2>No companies found</h2>
+      <p>Nothing matches that search with these filters. Try a shorter name, check the spelling, search the old name, or clear a filter.</p>
+      <div id="did-you-mean" class="did-you-mean"></div>
+      <button id="empty-reset" type="button" class="reset-btn">Clear search &amp; filters</button>
+    </div>
+
+    <div id="loading-state" class="loading" aria-hidden="true" hidden>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+    </div>
+
+    <ul id="results" class="results"></ul>
+
+    <div id="compare-tray" class="compare-tray" hidden>
+      <span id="compare-label"></span>
+      <button id="compare-open" type="button" class="reset-btn" disabled>Compare</button>
+      <button id="compare-clear" type="button" class="recent-clear">Clear</button>
+    </div>
+  </main>
+
+  <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title">
+    <div class="detail-head">
+      <div>
+        <h2 id="detail-title"></h2>
+        <p class="detail-cin-row">
+          <span id="detail-cin" class="detail-cin"></span>
+          <button id="copy-cin" type="button" class="copy-btn">Copy CIN</button>
+        </p>
+      </div>
+      <button id="detail-close" type="button" class="clear-btn" aria-label="Close company details">✕</button>
+    </div>
+    <div id="detail-body"></div>
+    <p class="detail-foot">Record from the supplied 600-company project list (fictional companies).</p>
+  </dialog>
+
+  <dialog id="compare-dialog" class="detail-dialog compare-dialog" aria-labelledby="compare-title">
+    <div class="detail-head">
+      <h2 id="compare-title">Compare companies</h2>
+      <button id="compare-close" type="button" class="clear-btn" aria-label="Close comparison">✕</button>
+    </div>
+    <div id="compare-body"></div>
+    <p class="detail-foot">Same name does not mean same company — state, date, capital and number separate them.</p>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Company Search · Built for the FileSure “Company search” project · 600 supplied fictional companies.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
